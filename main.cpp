@@ -6,13 +6,17 @@
 using namespace geode::prelude;
 
 class $modify(AutoBuildUI, EditorUI) {
+    struct Fields {
+        CCMenu* picker = nullptr;
+    };
+
     bool init(LevelEditorLayer* editor) {
         if (!EditorUI::init(editor)) return false;
 
         auto sprite = ButtonSprite::create("Auto");
         sprite->setScale(0.6f);
         auto button = CCMenuItemSpriteExtra::create(
-            sprite, this, menu_selector(AutoBuildUI::onAutoBuild)
+            sprite, this, menu_selector(AutoBuildUI::onOpenPicker)
         );
         button->setID("auto-build-button"_spr);
 
@@ -23,6 +27,25 @@ class $modify(AutoBuildUI, EditorUI) {
         menu->setPosition({size.width / 2, size.height - 55.f});
         menu->addChild(button);
         this->addChild(menu, 10);
+
+        // difficulty choices, hidden until Auto is tapped
+        auto picker = CCMenu::create();
+        picker->setID("difficulty-menu"_spr);
+        picker->setPosition({size.width / 2, size.height - 95.f});
+        char const* names[] = {"Easy", "Normal", "Hard"};
+        for (int i = 0; i < 3; i++) {
+            auto label = ButtonSprite::create(names[i]);
+            label->setScale(0.6f);
+            auto choice = CCMenuItemSpriteExtra::create(
+                label, this, menu_selector(AutoBuildUI::onAutoBuild)
+            );
+            choice->setTag(i);
+            choice->setPosition({(i - 1) * 75.f, 0.f});
+            picker->addChild(choice);
+        }
+        picker->setVisible(false);
+        this->addChild(picker, 10);
+        m_fields->picker = picker;
         return true;
     }
 
@@ -33,7 +56,15 @@ class $modify(AutoBuildUI, EditorUI) {
         );
     }
 
-    void onAutoBuild(CCObject*) {
+    void onOpenPicker(CCObject*) {
+        m_fields->picker->setVisible(!m_fields->picker->isVisible());
+    }
+
+    void onAutoBuild(CCObject* sender) {
+        m_fields->picker->setVisible(false);
+        // 0 = easy, 1 = normal, 2 = hard
+        int level = static_cast<CCNode*>(sender)->getTag();
+
         if (m_editorLayer->m_objects->count() > 0) {
             FLAlertLayer::create(
                 "Auto Builder", "Open an <cy>empty level</c> first.", "OK"
@@ -61,7 +92,7 @@ class $modify(AutoBuildUI, EditorUI) {
             for (int i = 0; i < count; i++) {
                 switch (roll(0, 2)) {
                     case 0: {
-                        int n = roll(1, 2);
+                        int n = level == 0 ? 1 : roll(level, level + 1);
                         for (int s = 0; s < n; s++) place(SPIKE, x++, 0);
                     } break;
                     case 1: place(BLOCK, x++, 0); break;
@@ -70,7 +101,7 @@ class $modify(AutoBuildUI, EditorUI) {
                         for (int s = 0; s < len; s++) place(BLOCK, x++, 0);
                     } break;
                 }
-                x += roll(6, 9);
+                x += roll(8 - level * 2, 11 - level * 2);
             }
         };
 
@@ -81,7 +112,7 @@ class $modify(AutoBuildUI, EditorUI) {
                 for (int row = 0; row < h; row++) {
                     place(BLOCK, x, i % 2 == 0 ? row : 9 - row);
                 }
-                x += 10;
+                x += 12 - level * 2;
             }
         };
 
@@ -107,13 +138,13 @@ class $modify(AutoBuildUI, EditorUI) {
 
         cube();
         portal(SHIP, 0);
-        flying(4);
+        flying(3 + level);
         portal(BALL, 10);
-        flipping(7, 14);
+        flipping(7, 18 - level * 4);
         portal(WAVE, 8);
-        flying(3);
+        flying(2 + level);
         portal(SPIDER, 10);
-        flipping(8, 11);
+        flipping(8, 14 - level * 3);
         portal(CUBE, 9);
     }
 };
