@@ -1,0 +1,19 @@
+{
+    "geode": "6.0.0",
+    "gd": { "android": "2.2091" },
+    "version": "v1.0.0",
+    "id": "autobuilder.autobuild",
+    "name": "Auto Builder",
+    "developer": "autobuilder",
+    "description": "One tap builds a random layout in an empty level.",
+    "settings": {
+        "obstacles": {
+            "type": "int",
+            "name": "Obstacles",
+            "description": "How many obstacles to build",
+            "default": 30,
+            "min": 5,
+            "max": 200
+        }
+    }
+}
