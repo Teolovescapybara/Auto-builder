@@ -480,15 +480,17 @@ class $modify(AutoBuildUI, EditorUI) {
         constexpr int SPIKE = 8;
         // game mode portals
         constexpr int CUBE = 12, SHIP = 13, BALL = 47, WAVE = 660, SPIDER = 1331;
+        constexpr int UFO = 111, ROBOT = 745, SWING = 1933;
 
         std::mt19937 rng(std::random_device{}());
         auto roll = [&](int lo, int hi) {
             return std::uniform_int_distribution<int>(lo, hi)(rng);
         };
 
-        // 130 seconds (2:10): blocks per second at 1x and 2x speed
-        int const finish = level == 3 ? 1678 : 1350;
-        int const length = finish / 10; // two rounds of five game modes
+        // about 2:10. Very hard runs its last quarter at 2x speed
+        int const top = level; // the difficulty you picked
+        int const finish = top == 3 ? 1420 : 1350;
+        int const length = finish / 16; // every game mode twice
         int stop = 0; // column where the current part ends
         int x = 12;
         std::vector<int> starts = {1}; // where each part begins
@@ -573,31 +575,45 @@ class $modify(AutoBuildUI, EditorUI) {
             x += 10;
         };
 
-        if (level == 3) {
-            place(202, 6, 1); // 2x speed portal
-        }
-
-        for (int part = 0; part < 10; part++) {
-            // leave room for the next portal, or a clear run to the finish
+        int const modes[8] = {
+            CUBE, SHIP, BALL, UFO, WAVE, ROBOT, SPIDER, SWING
+        };
+        for (int part = 0; part < 16; part++) {
+            // starts easy and climbs to the difficulty you picked
+            level = part * (top + 1) / 16;
+            // leave room for the next portal
             stop = (part + 1) * length - 16;
-            if (part == 9) stop = finish - 40; // never run past the finish
-            switch (part % 5) {
-                case 0: cube(); break;
-                case 1:
+            if (part == 15) stop = finish - 40; // never run past the finish
+            switch (modes[part % 8]) {
+                case CUBE:
+                case ROBOT: cube(); break;
+                case SHIP:
                     if (level == 3) gates(4, 2, 9);
                     else flying(3 + level);
                     break;
-                case 2: flipping(7, level == 3 ? 9 : 18 - level * 4); break;
-                case 3:
+                case BALL: flipping(7, level == 3 ? 9 : 18 - level * 4); break;
+                case UFO:
+                    if (level == 3) gates(4, 2, 10);
+                    else flying(2 + level);
+                    break;
+                case WAVE:
                     if (level == 3) gates(3, 3, 7);
                     else flying(2 + level);
                     break;
-                case 4: flipping(8, level == 3 ? 5 : 14 - level * 3); break;
+                case SPIDER: flipping(8, level == 3 ? 5 : 14 - level * 3); break;
+                case SWING:
+                    if (level == 3) gates(5, 2, 11);
+                    else flying(2 + level);
+                    break;
             }
-            int const next[5] = {SHIP, BALL, WAVE, SPIDER, CUBE};
-            int const wall[5] = {0, 10, 8, 10, 9};
-            if (part < 9) portal(next[part % 5], wall[part % 5]);
+            if (part == 15) break;
+            // walls guide you into the portal unless you're already grounded
+            int now = modes[part % 8];
+            portal(modes[(part + 1) % 8], now == CUBE || now == ROBOT ? 0 : 10);
+            place(10, x - 10, 1); // normal gravity again
+            if (top == 3 && part == 11) place(202, x - 10, 1); // 2x speed
         }
+        level = top;
 
         // the game draws its end wall about 11 blocks past the end trigger
         x = finish + 11; // grass and scenery stop here
