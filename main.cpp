@@ -8,6 +8,7 @@ using namespace geode::prelude;
 class $modify(AutoBuildUI, EditorUI) {
     struct Fields {
         CCMenu* picker = nullptr;
+        int limit = 1000000; // furthest x anything may be placed
     };
 
     bool init(LevelEditorLayer* editor) {
@@ -87,11 +88,66 @@ class $modify(AutoBuildUI, EditorUI) {
         }
     }
 
-    // thorn bush leaves around the bottom of a spike
+    // a sharpened wooden stake covering the black spike
     void skinSpike(int px, int py) {
-        deco(px - 10, py - 11, 23, 0.3f, 7, 45);
-        deco(px + 10, py - 11, 16, 0.3f, 7, 45);
-        deco(px, py - 13, 24, 0.2f, 7, 45);
+        for (int i = 0; i < 10; i++) {
+            int w = 29 - i * 3;
+            int y = py - 14 + i * 3;
+            rect(px, y, w, 4, i > 7 ? 26 : 21, 7);          // wood, pale tip
+            rect(px - w / 3, y, w / 3 + 1, 4, 28, 7);       // shaded side
+            if (i < 8) rect(px + w / 5, y, 2, 4, 29, 7);    // grain
+        }
+    }
+
+    // distant hills, ferns and falling leaves
+    void addScenery(int end) {
+        for (int col = 0; col < end; col += 7) {
+            for (int i = 0; i < 5; i++) { // stepped hill
+                int w = 260 - i * 46, y = 14 + i * 16 + (col % 3) * 6;
+                gd_object(211, col * 30, y, fmt::format(
+                    "21,31,128,{:.3f},129,0.6,121,1,24,-5,25,-20", w / 30.f));
+            }
+        }
+        for (int col = 5; col < end; col += 6) { // fern
+            for (int i = -3; i <= 3; i++) {
+                rect(col * 30 + i * 6, 14 - std::abs(i) * 2, 4,
+                     28 - std::abs(i) * 4, i % 2 ? 23 : 16, -1, i * 22);
+            }
+        }
+        for (int col = 3; col < end; col += 9) { // bark and moss on trunks
+            int px = col * 30, top = 200 + (col * 13) % 90;
+            for (int y = 22; y < top - 20; y += 23) {
+                rect(px + (y % 3) * 4 - 4, y, 3, 13, 28, -5);
+                if (y % 2) rect(px - 8, y + 6, 9, 5, 23, -5, 20);
+            }
+        }
+        for (int col = 1; col < end; col += 5) { // pebbles
+            rect(col * 30 + 6, 4, 10, 7, 28, -1);
+            rect(col * 30 + 5, 6, 6, 3, 29, -1);
+            rect(col * 30 + 17, 3, 6, 5, 22, -1);
+        }
+        for (int col = 14; col < end; col += 23) { // butterflies
+            int px = col * 30, py = 120 + col % 5 * 18;
+            for (int side : {-1, 1}) {
+                rect(px + side * 7, py + 3, 11, 9, 15, -3, side * 30);
+                rect(px + side * 6, py - 5, 8, 7, 20, -3, -side * 30);
+                rect(px + side * 8, py + 4, 4, 3, 14, -1, side * 30);
+            }
+            rect(px, py, 3, 16, 12, -1);
+        }
+        // leaves that drift down beside the player, then start again
+        constexpr int LEAVES = 907;
+        for (int i = 0; i < 24; i++) {
+            gd_object(211, 40 + i * 53 % 620, 260 + i * 41 % 260, fmt::format(
+                "21,{},128,0.3,129,0.18,6,{},121,1,24,-1,57,{}",
+                i % 3 == 0 ? 15 : i % 3 == 1 ? 24 : 16, i * 37 % 180, LEAVES));
+        }
+        placeWith(901, 1, 60, "51,907,28,0,29,0,10,999,58,1");
+        for (int col = 2; col < end; col += 12) {
+            placeWith(901, col, 61, "51,907,28,-60,29,-270,10,0.7");
+            placeWith(901, col + 10, 62, "51,907,28,60,29,270,10,0");
+        }
+        placeWith(899, 0, 63, "23,31,7,45,8,115,9,100,10,0,35,0.55");
     }
 
     // swaying-look grass, flowers, mushrooms, trees and light rays
@@ -145,6 +201,7 @@ class $modify(AutoBuildUI, EditorUI) {
     // add an object with extra properties, written like level data
     // (key,value pairs; row 0 sits on the ground)
     void placeWith(int id, int col, int row, std::string const& props) {
+        if (col * 30 > m_fields->limit) return;
         std::string data = fmt::format(
             "1,{},2,{},3,{},{};", id, col * 30 + 15, row * 30 + 15, props
         );
@@ -266,7 +323,7 @@ class $modify(AutoBuildUI, EditorUI) {
         gd_object(211, 251, 114, "21,11,128,0.68,129,0.55,121,1,24,-1,57,901.906");
 
         // little friends and floating oranges along the level
-        for (int col = 18; col < end; col += 22) {
+        for (int col = 18; col < end - 4; col += 22) {
             paint(mini, col * 30, 375, 0.3f, "904");
         }
         for (int col = 7; col < end; col += 9) {
@@ -315,6 +372,7 @@ class $modify(AutoBuildUI, EditorUI) {
 
     // like placeWith, but at an exact position instead of a grid square
     void gd_object(int id, int px, int py, std::string const& props) {
+        if (px > m_fields->limit) return;
         std::string data = fmt::format("1,{},2,{},3,{},{};", id, px, py, props);
         m_editorLayer->createObjectsFromString(data, false, false);
     }
@@ -386,6 +444,7 @@ class $modify(AutoBuildUI, EditorUI) {
             return;
         }
 
+        m_fields->limit = 1000000;
         constexpr int BLOCK = 1;
         constexpr int SPIKE = 8;
         // game mode portals
@@ -500,8 +559,13 @@ class $modify(AutoBuildUI, EditorUI) {
         flipping(8, level == 3 ? 5 : 14 - level * 3);
         portal(CUBE, 9);
 
+        m_fields->limit = x * 30;
+        placeWith(3600, x, 1, "36,1"); // end trigger
+
         addEffects(starts, x, level);
         addBuddy(x);
         addForest(x);
+        addScenery(x);
+        m_fields->limit = 1000000;
     }
 };
