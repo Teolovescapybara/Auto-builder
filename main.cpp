@@ -32,15 +32,15 @@ class $modify(AutoBuildUI, EditorUI) {
         auto picker = CCMenu::create();
         picker->setID("difficulty-menu"_spr);
         picker->setPosition({size.width / 2, size.height - 95.f});
-        char const* names[] = {"Easy", "Normal", "Hard"};
-        for (int i = 0; i < 3; i++) {
+        char const* names[] = {"Easy", "Normal", "Hard", "Very Hard"};
+        for (int i = 0; i < 4; i++) {
             auto label = ButtonSprite::create(names[i]);
-            label->setScale(0.6f);
+            label->setScale(0.5f);
             auto choice = CCMenuItemSpriteExtra::create(
                 label, this, menu_selector(AutoBuildUI::onAutoBuild)
             );
             choice->setTag(i);
-            choice->setPosition({(i - 1) * 75.f, 0.f});
+            choice->setPosition({(i - 1.5f) * 85.f, 0.f});
             picker->addChild(choice);
         }
         picker->setVisible(false);
@@ -56,13 +56,65 @@ class $modify(AutoBuildUI, EditorUI) {
         );
     }
 
+    // add an object with extra properties, written like level data
+    // (key,value pairs; row 0 sits on the ground)
+    void placeWith(int id, int col, int row, std::string const& props) {
+        gd::string data = fmt::format(
+            "1,{},2,{},3,{},{};", id, col * 30 + 15, row * 30 + 15, props
+        );
+        m_editorLayer->createObjectsFromString(data, false, false);
+    }
+
+    // colors, pulses, shake, entry animations and moving decorations
+    void addEffects(std::vector<int> const& starts, int end, int level) {
+        // background and ground color for each part
+        int const colors[6][3] = {
+            {40, 90, 255}, {170, 50, 255}, {255, 60, 150},
+            {0, 190, 190}, {255, 120, 30}, {200, 30, 60}
+        };
+        // entry animations: from bottom, top, scale in, left, right, fade
+        int const enter[6] = {23, 24, 27, 25, 26, 22};
+
+        for (size_t i = 0; i < starts.size(); i++) {
+            int col = starts[i];
+            auto c = colors[i % 6];
+            // 1000 is the background channel, 1001 is the ground
+            placeWith(899, col, 14, fmt::format(
+                "23,1000,7,{},8,{},9,{},10,0.5", c[0], c[1], c[2]));
+            placeWith(899, col, 15, fmt::format(
+                "23,1001,7,{},8,{},9,{},10,0.5", c[0] / 2, c[1] / 2, c[2] / 2));
+            placeWith(enter[i % 6], col, 16, "36,1");
+            // screen shake when a new part starts
+            placeWith(1520, col, 17, fmt::format(
+                "75,{},84,0,10,0.4", level + 1));
+        }
+
+        // white background pulses
+        for (int col = 8; col < end; col += 8) {
+            placeWith(1006, col, 18,
+                "7,255,8,255,9,255,45,0.05,46,0,47,0.35,51,1000,52,0");
+        }
+
+        // floating blocks above the play area that bob up and down
+        constexpr int GROUP = 900;
+        for (int col = 6; col < end; col += 7) {
+            placeWith(1, col, 11 + col % 2, fmt::format("57,{},121,1", GROUP));
+        }
+        bool up = true;
+        for (int col = 2; col < end; col += 10) {
+            placeWith(901, col, 19, fmt::format(
+                "51,{},28,0,29,{},10,0.8,30,1", GROUP, up ? 30 : -30));
+            up = !up;
+        }
+    }
+
     void onOpenPicker(CCObject*) {
         m_fields->picker->setVisible(!m_fields->picker->isVisible());
     }
 
     void onAutoBuild(CCObject* sender) {
         m_fields->picker->setVisible(false);
-        // 0 = easy, 1 = normal, 2 = hard
+        // 0 = easy, 1 = normal, 2 = hard, 3 = very hard
         int level = static_cast<CCNode*>(sender)->getTag();
 
         if (m_editorLayer->m_objects->count() > 0) {
@@ -87,12 +139,14 @@ class $modify(AutoBuildUI, EditorUI) {
             Mod::get()->getSettingValue<int64_t>("obstacles")
         ) / 5);
         int x = 12;
+        std::vector<int> starts = {1}; // where each part begins
 
         auto cube = [&] {
             for (int i = 0; i < count; i++) {
                 switch (roll(0, 2)) {
                     case 0: {
-                        int n = level == 0 ? 1 : roll(level, level + 1);
+                        int n = level == 0 ? 1
+                            : level == 3 ? roll(2, 3) : roll(level, level + 1);
                         for (int s = 0; s < n; s++) place(SPIKE, x++, 0);
                     } break;
                     case 1: place(BLOCK, x++, 0); break;
@@ -101,7 +155,7 @@ class $modify(AutoBuildUI, EditorUI) {
                         for (int s = 0; s < len; s++) place(BLOCK, x++, 0);
                     } break;
                 }
-                x += roll(8 - level * 2, 11 - level * 2);
+                x += level == 3 ? roll(4, 5) : roll(8 - level * 2, 11 - level * 2);
             }
         };
 
@@ -113,6 +167,25 @@ class $modify(AutoBuildUI, EditorUI) {
                     place(BLOCK, x, i % 2 == 0 ? row : 9 - row);
                 }
                 x += 12 - level * 2;
+            }
+        };
+
+        // very hard ship and wave: floor and roof together, one small gap
+        auto gates = [&](int opening, int shift, int spacing) {
+            int bottom = 2; // lowest open row
+            for (int i = 0; i < count + 2; i++) {
+                for (int row = 0; row < 10; row++) {
+                    if (row < bottom || row >= bottom + opening) {
+                        place(BLOCK, x, row);
+                    }
+                }
+                // move the gap up or down by a random amount
+                int next = bottom;
+                while (next == bottom || std::abs(next - bottom) > shift) {
+                    next = roll(1, 9 - opening);
+                }
+                bottom = next;
+                x += spacing;
             }
         };
 
@@ -133,18 +206,27 @@ class $modify(AutoBuildUI, EditorUI) {
             x += 4;
             for (int row = 3; row < height; row++) place(BLOCK, x, row);
             place(id, x, 1);
+            starts.push_back(x);
             x += 10;
         };
 
+        if (level == 3) {
+            place(202, 6, 1); // 2x speed portal
+        }
+
         cube();
         portal(SHIP, 0);
-        flying(3 + level);
+        if (level == 3) gates(4, 2, 9);
+        else flying(3 + level);
         portal(BALL, 10);
-        flipping(7, 18 - level * 4);
+        flipping(7, level == 3 ? 9 : 18 - level * 4);
         portal(WAVE, 8);
-        flying(2 + level);
+        if (level == 3) gates(3, 3, 7);
+        else flying(2 + level);
         portal(SPIDER, 10);
-        flipping(8, 14 - level * 3);
+        flipping(8, level == 3 ? 5 : 14 - level * 3);
         portal(CUBE, 9);
+
+        addEffects(starts, x, level);
     }
 };
