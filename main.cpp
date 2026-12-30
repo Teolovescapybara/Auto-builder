@@ -65,65 +65,115 @@ class $modify(AutoBuildUI, EditorUI) {
         m_editorLayer->createObjectsFromString(data, false, false);
     }
 
-    // a pixel cat spirit that floats behind the level and follows you,
-    // plus twinkling stars
-    void addBuddy(int end) {
-        constexpr int BUDDY = 901, STARS = 902;
-        // F = fur, D = dark, P = pink
-        char const* art[] = {
-            ".F......F.",
-            ".FF....FF.",
-            ".FPF..FPF.",
-            ".FFFFFFFF.",
-            "FFFFFFFFFF",
-            "FFDDFFDDFF",
-            "FFDDFFDDFF",
-            "FPPFDDFPPF",
-            ".FFFFFFFF.",
-            "..FFFFFF..",
-            "...F..F..."
-        };
-        // custom colors: channel 11 fur, 12 dark, 13 pink, 14 stars
-        placeWith(899, 0, 20, "23,11,7,150,8,220,9,255,10,0,35,0.55");
-        placeWith(899, 0, 21, "23,12,7,40,8,20,9,90,10,0,35,0.8");
-        placeWith(899, 0, 22, "23,13,7,255,8,120,9,200,10,0,35,0.7");
-        placeWith(899, 0, 23, "23,14,7,255,8,245,9,180,10,0,35,0.8");
-
-        // each pixel is a half-size square you can't touch, on a back layer
-        for (int r = 0; r < 11; r++) {
-            for (int c = 0; c < 10; c++) {
+    // draw pixel art out of small squares you can't touch, on a back layer
+    // F fur, D dark, S snout, O orange, L leaf, E eyelid
+    void paint(std::vector<std::string> const& art, int left, int top,
+               float scale, std::string const& group) {
+        float step = 30.f * scale;
+        for (size_t r = 0; r < art.size(); r++) {
+            for (size_t c = 0; c < art[r].size(); c++) {
                 char k = art[r][c];
                 if (k == '.') continue;
-                int channel = k == 'F' ? 11 : k == 'D' ? 12 : 13;
-                gd_object(211, 300 + c * 15, 270 - r * 15, fmt::format(
-                    "21,{},32,0.5,121,1,24,-3,57,{}", channel, BUDDY));
+                int channel = k == 'D' ? 12 : k == 'S' ? 13
+                    : k == 'O' ? 15 : k == 'L' ? 16 : 11;
+                // ears are the top fur pixels: they get an extra group to wiggle
+                std::string groups = group;
+                if (group == "901" && r == 2 && k == 'F' && c < 14) groups += ".905";
+                gd_object(211, left + static_cast<int>(c * step),
+                    top - static_cast<int>(r * step), fmt::format(
+                    "21,{},32,{},121,1,24,-3,57,{}", channel, scale, groups));
             }
         }
-        // small diamonds scattered across the sky
-        for (int i = 0; i < 22; i++) {
-            gd_object(211, 40 + i * 47 % 620, 150 + i * 83 % 230, fmt::format(
-                "21,14,6,45,32,{},121,1,24,-3,57,{}",
-                i % 3 == 0 ? "0.25" : "0.15", STARS + i % 2));
+    }
+
+    // a big capybara that stays beside you, with friends along the way
+    void addBuddy(int end) {
+        // body and face, with a yuzu orange balanced on its head
+        std::vector<std::string> const capy = {
+            "...........L....",
+            "..........OOO...",
+            ".........FOOOF..",
+            ".........FFFFFF.",
+            "........FFFDFFSS",
+            "..FFFFFFFFFFFSSD",
+            ".FFFFFFFFFFFFSSS",
+            "FFFFFFFFFFFFFSS.",
+            "FFFFFFFFFFFFF...",
+            ".FFFFFFFFFFF....",
+            ".DD.DD..DD.DD..."
+        };
+        std::vector<std::string> const mini = {
+            "......OO.",
+            ".....FFF.",
+            "....FFDFS",
+            ".FFFFFFSS",
+            "FFFFFFFS.",
+            "FFFFFFF..",
+            ".D.D.D.D."
+        };
+        std::vector<std::string> const orange = {".L.", "OOO", "OOO"};
+
+        // custom colors: fur, dark, snout, sparkles, orange, leaf
+        int const palette[6][4] = {
+            {11, 170, 115, 65}, {12, 60, 35, 20}, {13, 205, 160, 110},
+            {14, 255, 245, 180}, {15, 255, 165, 30}, {16, 70, 200, 80}
+        };
+        for (int i = 0; i < 6; i++) {
+            auto c = palette[i];
+            placeWith(899, 0, 20 + i, fmt::format(
+                "23,{},7,{},8,{},9,{},10,0,35,0.9", c[0], c[1], c[2], c[3]));
         }
 
-        // lock both to the player's x so they stay on screen
-        for (int group : {BUDDY, STARS, STARS + 1}) {
-            placeWith(901, 1, 24 + group % 3, fmt::format(
+        // the big capybara, right next to the player
+        paint(capy, 75, 171, 0.4f, "901");
+        // eyelid, hidden until it blinks
+        gd_object(211, 75 + 11 * 12, 171 - 4 * 12, "21,11,32,0.4,121,1,24,-1,57,901.906");
+
+        // little friends and floating oranges along the level
+        for (int col = 18; col < end; col += 22) {
+            paint(mini, col * 30, 375, 0.3f, "904");
+        }
+        for (int col = 7; col < end; col += 9) {
+            paint(orange, col * 30, col % 2 ? 345 : 315, 0.3f, "900");
+        }
+        // twinkling sparkles that follow you
+        for (int i = 0; i < 30; i++) {
+            gd_object(211, 30 + i * 47 % 600, 165 + i * 83 % 220, fmt::format(
+                "21,14,6,45,32,{},121,1,24,-3,57,{}",
+                i % 3 == 0 ? "0.25" : "0.15", 902 + i % 2));
+        }
+
+        // lock the capybara and sparkles to the player's x
+        for (int group : {901, 902, 903}) {
+            placeWith(901, 1, 26 + group % 3, fmt::format(
                 "51,{},28,0,29,0,10,999,58,1", group));
         }
-        // the cat drifts up, down and side to side
-        int const dx[4] = {60, 45, -60, -45};
-        int const dy[4] = {60, -45, 30, -45};
-        for (int col = 3, i = 0; col < end; col += 8, i++) {
-            placeWith(901, col, 27, fmt::format(
-                "51,{},28,{},29,{},10,0.7,30,1", BUDDY, dx[i % 4], dy[i % 4]));
+        placeWith(1007, 1, 30, "51,906,10,0,35,0");
+
+        int const dx[4] = {20, 15, -20, -15};
+        int const dy[4] = {30, -20, 15, -25};
+        for (int col = 3, i = 0; col < end; col += 6, i++) {
+            // the capybara drifts
+            placeWith(901, col, 31, fmt::format(
+                "51,901,28,{},29,{},10,0.5,30,1", dx[i % 4], dy[i % 4]));
+            // friends hop up, then back down
+            placeWith(901, col, 32, "51,904,28,0,29,24,10,0.25,30,3");
+            placeWith(901, col + 3, 32, "51,904,28,0,29,-24,10,0.25,30,2");
         }
-        // the two star groups take turns fading
+        for (int col = 5, i = 0; col < end; col += 9, i++) {
+            // ear wiggle
+            placeWith(901, col, 33, "51,905,28,0,29,8,10,0.12");
+            placeWith(901, col + 1, 33, "51,905,28,0,29,-8,10,0.12");
+            // blink
+            placeWith(1007, col + 3, 34, "51,906,10,0,35,1");
+            placeWith(1007, col + 4, 34, "51,906,10,0,35,0");
+        }
+        // the two sparkle groups take turns fading
         for (int col = 2, i = 0; col < end; col += 4, i++) {
-            placeWith(1007, col, 28, fmt::format(
-                "51,{},10,0.35,35,{}", STARS, i % 2 ? "1" : "0.15"));
-            placeWith(1007, col, 29, fmt::format(
-                "51,{},10,0.35,35,{}", STARS + 1, i % 2 ? "0.15" : "1"));
+            placeWith(1007, col, 35, fmt::format(
+                "51,902,10,0.35,35,{}", i % 2 ? "1" : "0.15"));
+            placeWith(1007, col, 36, fmt::format(
+                "51,903,10,0.35,35,{}", i % 2 ? "0.15" : "1"));
         }
     }
 
@@ -137,8 +187,8 @@ class $modify(AutoBuildUI, EditorUI) {
     void addEffects(std::vector<int> const& starts, int end, int level) {
         // background and ground color for each part
         int const colors[6][3] = {
-            {40, 90, 255}, {170, 50, 255}, {255, 60, 150},
-            {0, 190, 190}, {255, 120, 30}, {200, 30, 60}
+            {110, 190, 90}, {255, 140, 70}, {70, 180, 200},
+            {50, 140, 90}, {240, 170, 50}, {120, 90, 170}
         };
         // entry animations: from bottom, top, scale in, left, right, fade
         int const enter[6] = {23, 24, 27, 25, 26, 22};
@@ -174,11 +224,8 @@ class $modify(AutoBuildUI, EditorUI) {
                 "7,255,8,255,9,255,45,0.05,46,0,47,0.35,51,1000,52,0");
         }
 
-        // floating blocks above the play area that bob up and down
+        // the floating oranges bob up and down
         constexpr int GROUP = 900;
-        for (int col = 6; col < end; col += 7) {
-            placeWith(1, col, 11 + col % 2, fmt::format("57,{},121,1", GROUP));
-        }
         bool up = true;
         for (int col = 2; col < end; col += 10) {
             placeWith(901, col, 19, fmt::format(
