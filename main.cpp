@@ -65,6 +65,74 @@ class $modify(AutoBuildUI, EditorUI) {
         m_editorLayer->createObjectsFromString(data, false, false);
     }
 
+    // a pixel cat spirit that floats behind the level and follows you,
+    // plus twinkling stars
+    void addBuddy(int end) {
+        constexpr int BUDDY = 901, STARS = 902;
+        // F = fur, D = dark, P = pink
+        char const* art[] = {
+            ".F......F.",
+            ".FF....FF.",
+            ".FPF..FPF.",
+            ".FFFFFFFF.",
+            "FFFFFFFFFF",
+            "FFDDFFDDFF",
+            "FFDDFFDDFF",
+            "FPPFDDFPPF",
+            ".FFFFFFFF.",
+            "..FFFFFF..",
+            "...F..F..."
+        };
+        // custom colors: channel 11 fur, 12 dark, 13 pink, 14 stars
+        placeWith(899, 0, 20, "23,11,7,150,8,220,9,255,10,0,35,0.55");
+        placeWith(899, 0, 21, "23,12,7,40,8,20,9,90,10,0,35,0.8");
+        placeWith(899, 0, 22, "23,13,7,255,8,120,9,200,10,0,35,0.7");
+        placeWith(899, 0, 23, "23,14,7,255,8,245,9,180,10,0,35,0.8");
+
+        // each pixel is a half-size square you can't touch, on a back layer
+        for (int r = 0; r < 11; r++) {
+            for (int c = 0; c < 10; c++) {
+                char k = art[r][c];
+                if (k == '.') continue;
+                int channel = k == 'F' ? 11 : k == 'D' ? 12 : 13;
+                gd_object(211, 300 + c * 15, 270 - r * 15, fmt::format(
+                    "21,{},32,0.5,121,1,24,-3,57,{}", channel, BUDDY));
+            }
+        }
+        // small diamonds scattered across the sky
+        for (int i = 0; i < 22; i++) {
+            gd_object(211, 40 + i * 47 % 620, 150 + i * 83 % 230, fmt::format(
+                "21,14,6,45,32,{},121,1,24,-3,57,{}",
+                i % 3 == 0 ? "0.25" : "0.15", STARS + i % 2));
+        }
+
+        // lock both to the player's x so they stay on screen
+        for (int group : {BUDDY, STARS, STARS + 1}) {
+            placeWith(901, 1, 24 + group % 3, fmt::format(
+                "51,{},28,0,29,0,10,999,58,1", group));
+        }
+        // the cat drifts up, down and side to side
+        int const dx[4] = {60, 45, -60, -45};
+        int const dy[4] = {60, -45, 30, -45};
+        for (int col = 3, i = 0; col < end; col += 8, i++) {
+            placeWith(901, col, 27, fmt::format(
+                "51,{},28,{},29,{},10,0.7,30,1", BUDDY, dx[i % 4], dy[i % 4]));
+        }
+        // the two star groups take turns fading
+        for (int col = 2, i = 0; col < end; col += 4, i++) {
+            placeWith(1007, col, 28, fmt::format(
+                "51,{},10,0.35,35,{}", STARS, i % 2 ? "1" : "0.15"));
+            placeWith(1007, col, 29, fmt::format(
+                "51,{},10,0.35,35,{}", STARS + 1, i % 2 ? "0.15" : "1"));
+        }
+    }
+
+    // like placeWith, but at an exact position instead of a grid square
+    void gd_object(int id, int px, int py, std::string const& props) {
+        std::string data = fmt::format("1,{},2,{},3,{},{};", id, px, py, props);
+        m_editorLayer->createObjectsFromString(data, false, false);
+    }
+
     // colors, pulses, shake, entry animations and moving decorations
     void addEffects(std::vector<int> const& starts, int end, int level) {
         // background and ground color for each part
@@ -87,6 +155,17 @@ class $modify(AutoBuildUI, EditorUI) {
             // screen shake when a new part starts
             placeWith(1520, col, 17, fmt::format(
                 "75,{},84,0,10,0.4", level + 1));
+        }
+
+        // extra color shifts in the middle of each part
+        for (size_t i = 0; i < starts.size(); i++) {
+            int next = i + 1 < starts.size() ? starts[i + 1] : end;
+            int col = (starts[i] + next) / 2;
+            auto c = colors[(i + 1) % 6];
+            placeWith(899, col, 14, fmt::format(
+                "23,1000,7,{},8,{},9,{},10,2", c[0] / 2, c[1] / 2, c[2] / 2));
+            // switch entry animation too
+            placeWith(enter[(i + 3) % 6], col, 16, "36,1");
         }
 
         // white background pulses
@@ -228,5 +307,6 @@ class $modify(AutoBuildUI, EditorUI) {
         portal(CUBE, 9);
 
         addEffects(starts, x, level);
+        addBuddy(x);
     }
 };
