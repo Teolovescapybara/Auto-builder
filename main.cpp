@@ -54,6 +54,61 @@ class $modify(AutoBuildUI, EditorUI) {
         m_editorLayer->createObject(
             id, {col * 30.f + 15.f, row * 30.f + 105.f}, false
         );
+        int px = col * 30 + 15, py = row * 30 + 15;
+        if (id == 1) skinBlock(px, py, col);
+        if (id == 8) skinSpike(px, py);
+    }
+
+    // a no-touch colored square used for all the decorations
+    void deco(int px, int py, int channel, float scale, int layer, int turn = 0) {
+        gd_object(211, px, py, fmt::format(
+            "21,{},32,{},6,{},121,1,24,{}", channel, scale, turn, layer));
+    }
+
+    // a mossy log: wood, bark lines, grass on top and a hanging leaf
+    void skinBlock(int px, int py, int col) {
+        deco(px, py, 21, 1.0f, 5);
+        deco(px - 7, py - 3, 22, 0.2f, 7);
+        deco(px + 6, py - 9, 22, 0.15f, 7);
+        for (int i = -1; i <= 1; i++) {
+            deco(px + i * 10, py + 11, i == 0 ? 24 : 16, 0.33f, 7);
+        }
+        deco(px + (col % 2 ? 9 : -9), py + 4, 23, 0.25f, 7, 45);
+    }
+
+    // thorn bush leaves around the bottom of a spike
+    void skinSpike(int px, int py) {
+        deco(px - 10, py - 11, 23, 0.3f, 7, 45);
+        deco(px + 10, py - 11, 16, 0.3f, 7, 45);
+        deco(px, py - 13, 24, 0.2f, 7, 45);
+    }
+
+    // grass along the ground and layered trees in the distance
+    void addForest(int end) {
+        for (int col = 0; col < end; col++) {
+            int px = col * 30;
+            for (int i = 0; i < 3; i++) {
+                int h = (col * 7 + i * 5) % 3;
+                deco(px + i * 10 + 3, 3, 23, 0.25f, -1, 45);
+                deco(px + i * 10 + 3, 8 + h * 2, i % 2 ? 24 : 16, 0.15f, -1, 45);
+            }
+            if (col % 11 == 4) { // a little flower
+                deco(px + 15, 16, col % 2 ? 20 : 14, 0.2f, -1, 45);
+            }
+        }
+        for (int col = 3; col < end; col += 8) {
+            int px = col * 30, top = 195 + (col * 13) % 90;
+            for (int y = 15; y < top; y += 27) {
+                deco(px, y, 22, 0.9f, -5);
+            }
+            // canopy: three rounded layers of leaves
+            for (int layer = 0; layer < 3; layer++) {
+                for (int i = -2 + layer; i <= 2 - layer; i++) {
+                    deco(px + i * 27, top + layer * 24,
+                         layer == 2 ? 16 : (i % 2 ? 25 : 23), 1.0f, -5, i % 2 * 45);
+                }
+            }
+        }
     }
 
     // add an object with extra properties, written like level data
@@ -75,10 +130,12 @@ class $modify(AutoBuildUI, EditorUI) {
                 char k = art[r][c];
                 if (k == '.') continue;
                 int channel = k == 'D' ? 12 : k == 'S' ? 13
-                    : k == 'O' ? 15 : k == 'L' ? 16 : 11;
-                // ears are the top fur pixels: they get an extra group to wiggle
+                    : k == 'O' ? 15 : k == 'L' ? 16 : k == 'H' ? 17
+                    : k == 'W' ? 18 : k == 'E' ? 19 : k == 'P' ? 20
+                    : k == 'Y' ? 14 : 11;
+                // ear pixels get an extra group so they can wiggle
                 std::string groups = group;
-                if (group == "901" && r == 2 && k == 'F' && c < 14) groups += ".905";
+                if (k == 'R' || (group == "901" && k == 'P' && r < 5)) groups += ".905";
                 gd_object(211, left + static_cast<int>(c * step),
                     top - static_cast<int>(r * step), fmt::format(
                     "21,{},32,{},121,1,24,-3,57,{}", channel, scale, groups));
@@ -90,17 +147,27 @@ class $modify(AutoBuildUI, EditorUI) {
     void addBuddy(int end) {
         // body and face, with a yuzu orange balanced on its head
         std::vector<std::string> const capy = {
-            "...........L....",
-            "..........OOO...",
-            ".........FOOOF..",
-            ".........FFFFFF.",
-            "........FFFDFFSS",
-            "..FFFFFFFFFFFSSD",
-            ".FFFFFFFFFFFFSSS",
-            "FFFFFFFFFFFFFSS.",
-            "FFFFFFFFFFFFF...",
-            ".FFFFFFFFFFF....",
-            ".DD.DD..DD.DD..."
+            "......................OOLL....",
+            ".....................OYOOOO...",
+            ".................RRR.OOOOOO...",
+            "................DRPRDOOOOOOD..",
+            "...............DFRPRFFOOOOFFD.",
+            "...............DFFFFFFFFFFFFD.",
+            ".......DDDDDDDDDFFFFFFFFFFFFDD",
+            "....DDDFFFFFFFFFFFFFFEDFSSSSSS",
+            "..DDFFHHHHHHHHHFFFFFFDDFSSSSDD",
+            ".DFFHHHHHHHHHHHHHFFFFFFFSSSSDD",
+            "DFFHHHHHHHHHHHHHHHFFFFPPSSSSSS",
+            "FFFFHHHHHHHHHHHHHFFFFFPPSSSSSS",
+            "FFFFFFHHHHHHHHHFFFFFFFFFSDDDDD",
+            "FFFFFFFFFFFFFFFFFFFFFFFFSSSSSS",
+            "FFFFFFFFFFFFFFFFFFFFFFFFSSSSSS",
+            "DFFFFFFFWWWWWWWWWWFFFFFDDDDDDD",
+            ".DFFFWWWWWWWWWWWWWWWWFWD......",
+            "..DDWWWWWWWWWWWWWWWWWWWD......",
+            "...DWWWWWWWWWWWWWWWDWWWD......",
+            "...DWWWDWWWDDDDDWWWDWWWD......",
+            "....DDD.DDD.....DDD.DDD......."
         };
         std::vector<std::string> const mini = {
             "......OO.",
@@ -114,20 +181,24 @@ class $modify(AutoBuildUI, EditorUI) {
         std::vector<std::string> const orange = {".L.", "OOO", "OOO"};
 
         // custom colors: fur, dark, snout, sparkles, orange, leaf
-        int const palette[6][4] = {
-            {11, 170, 115, 65}, {12, 60, 35, 20}, {13, 205, 160, 110},
-            {14, 255, 245, 180}, {15, 255, 165, 30}, {16, 70, 200, 80}
+        // fur, forest decorations and capybara shading
+        int const palette[][4] = {
+            {11, 170, 112, 62}, {12, 55, 32, 18}, {13, 205, 162, 112},
+            {14, 255, 245, 180}, {15, 255, 165, 30}, {16, 70, 190, 70},
+            {17, 205, 150, 90}, {18, 125, 78, 42}, {19, 255, 255, 255},
+            {20, 245, 140, 150}, {21, 130, 85, 48}, {22, 85, 52, 28},
+            {23, 40, 130, 55}, {24, 110, 215, 80}, {25, 25, 85, 55}
         };
-        for (int i = 0; i < 6; i++) {
-            auto c = palette[i];
-            placeWith(899, 0, 20 + i, fmt::format(
-                "23,{},7,{},8,{},9,{},10,0,35,0.9", c[0], c[1], c[2], c[3]));
+        int row = 20;
+        for (auto const& c : palette) {
+            placeWith(899, 0, row++, fmt::format(
+                "23,{},7,{},8,{},9,{},10,0", c[0], c[1], c[2], c[3]));
         }
 
         // the big capybara, right next to the player
-        paint(capy, 75, 171, 0.4f, "901");
+        paint(capy, 75, 172, 0.25f, "901");
         // eyelid, hidden until it blinks
-        gd_object(211, 75 + 11 * 12, 171 - 4 * 12, "21,11,32,0.4,121,1,24,-1,57,901.906");
+        gd_object(211, 236, 116, "21,11,32,0.5,121,1,24,-1,57,901.906");
 
         // little friends and floating oranges along the level
         for (int col = 18; col < end; col += 22) {
@@ -145,34 +216,34 @@ class $modify(AutoBuildUI, EditorUI) {
 
         // lock the capybara and sparkles to the player's x
         for (int group : {901, 902, 903}) {
-            placeWith(901, 1, 26 + group % 3, fmt::format(
+            placeWith(901, 1, 40 + group % 3, fmt::format(
                 "51,{},28,0,29,0,10,999,58,1", group));
         }
-        placeWith(1007, 1, 30, "51,906,10,0,35,0");
+        placeWith(1007, 1, 44, "51,906,10,0,35,0");
 
         int const dx[4] = {20, 15, -20, -15};
         int const dy[4] = {30, -20, 15, -25};
         for (int col = 3, i = 0; col < end; col += 6, i++) {
             // the capybara drifts
-            placeWith(901, col, 31, fmt::format(
+            placeWith(901, col, 45, fmt::format(
                 "51,901,28,{},29,{},10,0.5,30,1", dx[i % 4], dy[i % 4]));
             // friends hop up, then back down
-            placeWith(901, col, 32, "51,904,28,0,29,24,10,0.25,30,3");
-            placeWith(901, col + 3, 32, "51,904,28,0,29,-24,10,0.25,30,2");
+            placeWith(901, col, 46, "51,904,28,0,29,24,10,0.25,30,3");
+            placeWith(901, col + 3, 46, "51,904,28,0,29,-24,10,0.25,30,2");
         }
         for (int col = 5, i = 0; col < end; col += 9, i++) {
             // ear wiggle
-            placeWith(901, col, 33, "51,905,28,0,29,8,10,0.12");
-            placeWith(901, col + 1, 33, "51,905,28,0,29,-8,10,0.12");
+            placeWith(901, col, 47, "51,905,28,0,29,8,10,0.12");
+            placeWith(901, col + 1, 47, "51,905,28,0,29,-8,10,0.12");
             // blink
-            placeWith(1007, col + 3, 34, "51,906,10,0,35,1");
-            placeWith(1007, col + 4, 34, "51,906,10,0,35,0");
+            placeWith(1007, col + 3, 48, "51,906,10,0,35,1");
+            placeWith(1007, col + 4, 48, "51,906,10,0,35,0");
         }
         // the two sparkle groups take turns fading
         for (int col = 2, i = 0; col < end; col += 4, i++) {
-            placeWith(1007, col, 35, fmt::format(
+            placeWith(1007, col, 49, fmt::format(
                 "51,902,10,0.35,35,{}", i % 2 ? "1" : "0.15"));
-            placeWith(1007, col, 36, fmt::format(
+            placeWith(1007, col, 50, fmt::format(
                 "51,903,10,0.35,35,{}", i % 2 ? "0.15" : "1"));
         }
     }
@@ -187,8 +258,8 @@ class $modify(AutoBuildUI, EditorUI) {
     void addEffects(std::vector<int> const& starts, int end, int level) {
         // background and ground color for each part
         int const colors[6][3] = {
-            {110, 190, 90}, {255, 140, 70}, {70, 180, 200},
-            {50, 140, 90}, {240, 170, 50}, {120, 90, 170}
+            {90, 180, 160}, {120, 190, 100}, {70, 160, 190},
+            {200, 170, 90}, {80, 150, 110}, {90, 110, 170}
         };
         // entry animations: from bottom, top, scale in, left, right, fade
         int const enter[6] = {23, 24, 27, 25, 26, 22};
@@ -269,7 +340,7 @@ class $modify(AutoBuildUI, EditorUI) {
 
         auto cube = [&] {
             for (int i = 0; i < count; i++) {
-                switch (roll(0, 2)) {
+                switch (roll(0, 3)) {
                     case 0: {
                         int n = level == 0 ? 1
                             : level == 3 ? roll(2, 3) : roll(level, level + 1);
@@ -279,6 +350,17 @@ class $modify(AutoBuildUI, EditorUI) {
                     case 2: {
                         int len = roll(3, 6);
                         for (int s = 0; s < len; s++) place(BLOCK, x++, 0);
+                    } break;
+                    case 3: { // hop up the trees: one high, then two high
+                        for (int s = 0; s < 3; s++) place(BLOCK, x++, 0);
+                        for (int s = 0; s < 3; s++) {
+                            place(BLOCK, x, 0);
+                            place(BLOCK, x++, 1);
+                        }
+                        for (int i = -1; i <= 1; i++) { // leaves above
+                            deco((x - 2) * 30 + i * 24, 180, 23, 0.9f, -3, 45);
+                        }
+                        deco((x - 2) * 30, 205, 16, 0.9f, -3, 45);
                     } break;
                 }
                 x += level == 3 ? roll(4, 5) : roll(8 - level * 2, 11 - level * 2);
@@ -355,5 +437,6 @@ class $modify(AutoBuildUI, EditorUI) {
 
         addEffects(starts, x, level);
         addBuddy(x);
+        addForest(x);
     }
 };
