@@ -65,15 +65,26 @@ class $modify(AutoBuildUI, EditorUI) {
             "21,{},32,{},6,{},121,1,24,{}", channel, scale, turn, layer));
     }
 
-    // a mossy log: wood, bark lines, grass on top and a hanging leaf
+    // a rectangle of any size, optionally tilted
+    void rect(int px, int py, int w, int h, int channel, int layer, int turn = 0) {
+        gd_object(211, px, py, fmt::format(
+            "21,{},128,{:.3f},129,{:.3f},6,{},121,1,24,{}",
+            channel, w / 30.f, h / 30.f, turn, layer));
+    }
+
+    // a mossy log: bark, grain, knots and grass spilling over the top
     void skinBlock(int px, int py, int col) {
-        deco(px, py, 21, 1.0f, 5);
-        deco(px - 7, py - 3, 22, 0.2f, 7);
-        deco(px + 6, py - 9, 22, 0.15f, 7);
-        for (int i = -1; i <= 1; i++) {
-            deco(px + i * 10, py + 11, i == 0 ? 24 : 16, 0.33f, 7);
+        rect(px, py, 33, 33, 21, 5);
+        rect(px, py - 13, 33, 6, 28, 7);       // shaded underside
+        rect(px, py + 2, 33, 2, 29, 7);        // light grain
+        rect(px, py - 5, 33, 2, 22, 7);        // dark grain
+        rect(px + (col % 2 ? 7 : -7), py - 2, 7, 5, 28, 7);   // knot
+        rect(px, py + 12, 33, 8, 16, 7);       // moss
+        for (int i = 0; i < 5; i++) {          // hanging and standing blades
+            int bx = px - 12 + i * 6;
+            rect(bx, py + 7 - (col + i) % 3, 3, 7 + (col + i) % 4, i % 2 ? 23 : 16, 7);
+            rect(bx + 2, py + 17, 2, 6, 24, 7, (i - 2) * 12);
         }
-        deco(px + (col % 2 ? 9 : -9), py + 4, 23, 0.25f, 7, 45);
     }
 
     // thorn bush leaves around the bottom of a spike
@@ -83,33 +94,53 @@ class $modify(AutoBuildUI, EditorUI) {
         deco(px, py - 13, 24, 0.2f, 7, 45);
     }
 
-    // grass along the ground and layered trees in the distance
+    // swaying-look grass, flowers, mushrooms, trees and light rays
     void addForest(int end) {
         for (int col = 0; col < end; col++) {
             int px = col * 30;
-            for (int i = 0; i < 3; i++) {
-                int h = (col * 7 + i * 5) % 3;
-                deco(px + i * 10 + 3, 3, 23, 0.25f, -1, 45);
-                deco(px + i * 10 + 3, 8 + h * 2, i % 2 ? 24 : 16, 0.15f, -1, 45);
+            for (int i = 0; i < 4; i++) {
+                int h = 10 + (col * 7 + i * 5) % 11;
+                int lean = ((col * 3 + i * 7) % 5 - 2) * 9;
+                int shade = i % 3 == 0 ? 23 : i % 3 == 1 ? 16 : 24;
+                rect(px + i * 8, h / 2, 3, h, shade, -1, lean);
             }
-            if (col % 11 == 4) { // a little flower
-                deco(px + 15, 16, col % 2 ? 20 : 14, 0.2f, -1, 45);
+            if (col % 11 == 4) { // flower
+                rect(px + 15, 9, 2, 18, 23, -1);
+                deco(px + 15, 20, col % 2 ? 20 : 14, 0.22f, -1, 45);
+                deco(px + 15, 20, 15, 0.09f, -1);
             }
-        }
-        for (int col = 3; col < end; col += 8) {
-            int px = col * 30, top = 195 + (col * 13) % 90;
-            for (int y = 15; y < top; y += 27) {
-                deco(px, y, 22, 0.9f, -5);
-            }
-            // canopy: three rounded layers of leaves
-            for (int layer = 0; layer < 3; layer++) {
-                for (int i = -2 + layer; i <= 2 - layer; i++) {
-                    deco(px + i * 27, top + layer * 24,
-                         layer == 2 ? 16 : (i % 2 ? 25 : 23), 1.0f, -5, i % 2 * 45);
-                }
+            if (col % 17 == 9) { // mushroom
+                rect(px + 10, 6, 6, 12, 14, -1);
+                rect(px + 10, 14, 18, 6, 20, -1);
+                rect(px + 10, 18, 10, 4, 20, -1);
+                rect(px + 7, 15, 3, 3, 19, -1);
             }
         }
+        for (int col = 3; col < end; col += 9) {
+            int px = col * 30, top = 200 + (col * 13) % 90;
+            rect(px, top / 2, 24, top, 22, -5);      // trunk
+            rect(px - 7, top / 2, 4, top, 28, -5);   // shadow side
+            rect(px + 6, top / 2, 3, top, 29, -5);   // light side
+            rect(px - 17, 7, 24, 8, 22, -5, -25);    // roots
+            rect(px + 17, 7, 24, 8, 22, -5, 25);
+            rect(px + 22, top - 45, 44, 7, 22, -5, -30); // branch
+            // round, leafy crown: dark underneath, light on top
+            for (int i = 0; i < 26; i++) {
+                int dx = (i * 37 + col) % 109 - 54;
+                int dy = i * 3 - 15 + (i * 11) % 13;
+                int shade = i < 9 ? 25 : i < 18 ? 23 : 16;
+                deco(px + dx * (34 - i) / 26, top + dy, shade,
+                     0.95f - (i % 4) * 0.1f, -5, (i * 23) % 90);
+            }
+        }
+        // soft beams of sunlight
+        for (int col = 10; col < end; col += 19) {
+            gd_object(211, col * 30, 170, "21,30,128,0.9,129,13,6,28,121,1,24,-5");
+            gd_object(211, col * 30 + 70, 170, "21,30,128,0.4,129,13,6,28,121,1,24,-5");
+        }
+        placeWith(899, 0, 45, "23,30,7,255,8,245,9,190,10,0,35,0.12");
     }
+
 
     // add an object with extra properties, written like level data
     // (key,value pairs; row 0 sits on the ground)
@@ -126,19 +157,30 @@ class $modify(AutoBuildUI, EditorUI) {
                float scale, std::string const& group) {
         float step = 30.f * scale;
         for (size_t r = 0; r < art.size(); r++) {
-            for (size_t c = 0; c < art[r].size(); c++) {
+            size_t c = 0;
+            while (c < art[r].size()) {
                 char k = art[r][c];
-                if (k == '.') continue;
-                int channel = k == 'D' ? 12 : k == 'S' ? 13
-                    : k == 'O' ? 15 : k == 'L' ? 16 : k == 'H' ? 17
-                    : k == 'W' ? 18 : k == 'E' ? 19 : k == 'P' ? 20
-                    : k == 'Y' ? 14 : 11;
-                // ear pixels get an extra group so they can wiggle
-                std::string groups = group;
-                if (k == 'R' || (group == "901" && k == 'P' && r < 5)) groups += ".905";
-                gd_object(211, left + static_cast<int>(c * step),
-                    top - static_cast<int>(r * step), fmt::format(
-                    "21,{},32,{},121,1,24,-3,57,{}", channel, scale, groups));
+                size_t n = 1;
+                while (c + n < art[r].size() && art[r][c + n] == k) n++;
+                if (k != '.') {
+                    int channel = k == 'D' ? 12 : k == 'S' ? 13
+                        : k == 'O' ? 15 : k == 'L' ? 16 : k == 'H' ? 17
+                        : k == 'W' ? 18 : k == 'E' ? 19 : k == 'P' ? 20
+                        : k == 'Y' ? 14 : k == 'I' ? 26 : k == 'X' ? 27 : 11;
+                    // ear pixels get an extra group so they can wiggle
+                    std::string groups = group;
+                    if (k == 'R' || (k == 'P' && group == "901" && r < 12)) {
+                        groups += ".905";
+                    }
+                    // slightly bigger than a pixel so there are no cuts
+                    gd_object(211,
+                        left + static_cast<int>((c + (n - 1) / 2.f) * step),
+                        top - static_cast<int>(r * step),
+                        fmt::format("21,{},128,{:.3f},129,{:.3f},121,1,24,-3,57,{}",
+                            channel, (n * step + 1.6f) / 30.f,
+                            (step + 1.6f) / 30.f, groups));
+                }
+                c += n;
             }
         }
     }
@@ -147,27 +189,48 @@ class $modify(AutoBuildUI, EditorUI) {
     void addBuddy(int end) {
         // body and face, with a yuzu orange balanced on its head
         std::vector<std::string> const capy = {
-            "......................OOLL....",
-            ".....................OYOOOO...",
-            ".................RRR.OOOOOO...",
-            "................DRPRDOOOOOOD..",
-            "...............DFRPRFFOOOOFFD.",
-            "...............DFFFFFFFFFFFFD.",
-            ".......DDDDDDDDDFFFFFFFFFFFFDD",
-            "....DDDFFFFFFFFFFFFFFEDFSSSSSS",
-            "..DDFFHHHHHHHHHFFFFFFDDFSSSSDD",
-            ".DFFHHHHHHHHHHHHHFFFFFFFSSSSDD",
-            "DFFHHHHHHHHHHHHHHHFFFFPPSSSSSS",
-            "FFFFHHHHHHHHHHHHHFFFFFPPSSSSSS",
-            "FFFFFFHHHHHHHHHFFFFFFFFFSDDDDD",
-            "FFFFFFFFFFFFFFFFFFFFFFFFSSSSSS",
-            "FFFFFFFFFFFFFFFFFFFFFFFFSSSSSS",
-            "DFFFFFFFWWWWWWWWWWFFFFFDDDDDDD",
-            ".DFFFWWWWWWWWWWWWWWWWFWD......",
-            "..DDWWWWWWWWWWWWWWWWWWWD......",
-            "...DWWWWWWWWWWWWWWWDWWWD......",
-            "...DWWWDWWWDDDDDWWWDWWWD......",
-            "....DDD.DDD.....DDD.DDD......."
+            "................................................DDLLLLD.....",
+            "...............................................DOLLLLLLD....",
+            "..............................................DOOOLLLLD.....",
+            "........................................DDD..DOYYYOOOOD.....",
+            ".......................................DRRRDDOOYYYOOOOOD....",
+            "......................................DRRRRRDOOOOOOOOOOD....",
+            ".....................................DRRRPRRROOOOOOOOOOD....",
+            ".....................................DRRPPPRRDOOOOOOOOD.....",
+            ".....................................DRRPPPRRDDOOOOOOD......",
+            ".....................................DRRPPPRRFFFOOOOFD......",
+            ".....................................DRRRPRRRHHHHHFFFFDD....",
+            "....................................DFHRRRRRHHHHHHHHHFFFD...",
+            ".................DDDDDDDDDDDDD....DDFHHHRRRHHHHHHHHHHHFFFDD.",
+            "............DDDDDFFFFFFFFFFFFFDDDDFFFHHHHHHHWWWWWWWHSHFFFFFD",
+            ".........DDDFFHHHHHHHHHHHHHHHFFFFFFFFFHHHHHHHHEDDHHHSSSSDDSD",
+            ".......DDHHHHHIIIIIIIIIIIIIHHHHHHHFFFFFFFHHHHDDDDDFSSSSDDDD.",
+            "......DHHHHIIIIIIIIIIIIIIIIIIIHHHHHHFFFFFFFFFDDDDDFSSSSSDDSD",
+            "....DDHHHHIIIIIIIIIIIIIIIIIIIIIHHHHHHHFFFFFFFFDDDFFSSSSSSSSD",
+            "...DHHHHHHHIIIIIIIIIIIIIIIIIIIHHHHFFHHHWWFWWFFFFFFSSSSSSSSD.",
+            "..DFHWWFFHHHFFIIIIIIIIIIIIIHHHHHHHFFHHHFFFFFFWWFFFSSSSSSSSDD",
+            ".DFFHHHFFHHHFFHHHHHWWWHHHHFFFFHHHHHHHFFFFFWWFFFFFFSSSSSSSSDS",
+            "DFFWWFFHHHHHHHFFHHHHWWHFFHHHHHHHHHHHHHFWWFFFFFFFFSSSSSSSSSDS",
+            "DFFFFFFHHHHHHHHHHHFFHWWHHFFHHFFFFHHHFFWWWWFFFFFFFSSSSSSSSSDS",
+            "FFFFFFWWFFFHHHHHHHHHHHWWHHHHHHHHHHFWWFFFFFWWFFFFFFSSSSDDDDDS",
+            "FFFFFFFWWFFWWFHHHFFHHHWWHHHFFFFFFFFFFFFFFFFFFFFFFFDDDDSSSSSS",
+            "FFFFFFFFFFFFWWFFFFFFFFFWWFFFWWFFFFFFFFWWFFFFFFFFFFFSSSSSSSFF",
+            "FFFFFFWWFFFFFFFFWWFWWFFWWFWWFFFFFFFFFFFWWFFFFFFFFFFFSSSSFFDD",
+            "FFFFFFFFFFWWFFFWWWWWWWWWWWWWWWWFFFFFFFWWFFWWFFFFFFFFFSFFFD..",
+            "DFFFFFFFFFWWWWWWWWWWWWWWWWWWWWWWWWWWFFFFFFFFFWWFFFFFFFFDD...",
+            "DFFFFFFWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWFWWFFFFFDDDDDD.....",
+            ".DFFFWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWFFFFDDDD...........",
+            "..DFWWWWWWWWWWWXXXXXXXXXXXXXXXWWWWWWWWWWWWFFD...............",
+            "...DWWWWWWWXXXXXXXXXXXXXXXXXXXXXXXWWWWWWWWWD................",
+            "....DDWWWXXXXXXXXXXXXXXXXXXXXXXXXXXXWWWWWDD.................",
+            ".....DWWXXXXXXXXXXXXXXXXXXXXXXXXXXXXXWWWDDD.................",
+            ".....DWWWXXXXXXXXXXXXXXXXXXXXXXXXXXXWWDDDDD.................",
+            ".....DFWWWWXXXXXXXXXXXXXXXXXXXXXXXWWWWDDDDD.................",
+            ".....DFFFFWWWWDDDXXXXXXXXXXXXXWWWWWWFFDDDDD.................",
+            ".....DFFFFFFFFDDDDDDDDDDDDDDDDWFFFFFFFDDDDD.................",
+            ".....DFFFFFFFFDDDD...........DFFFFFFFFDDDD..................",
+            "......DDDDDDDD.DD.............DDDDDDDD.DD...................",
+            ".......DDDDDD..................DDDDDD......................."
         };
         std::vector<std::string> const mini = {
             "......OO.",
@@ -187,7 +250,9 @@ class $modify(AutoBuildUI, EditorUI) {
             {14, 255, 245, 180}, {15, 255, 165, 30}, {16, 70, 190, 70},
             {17, 205, 150, 90}, {18, 125, 78, 42}, {19, 255, 255, 255},
             {20, 245, 140, 150}, {21, 130, 85, 48}, {22, 85, 52, 28},
-            {23, 40, 130, 55}, {24, 110, 215, 80}, {25, 25, 85, 55}
+            {23, 40, 130, 55}, {24, 110, 215, 80}, {25, 25, 85, 55},
+            {26, 222, 172, 114}, {27, 96, 58, 32}, {28, 66, 40, 22},
+            {29, 150, 105, 62}
         };
         int row = 20;
         for (auto const& c : palette) {
@@ -196,9 +261,9 @@ class $modify(AutoBuildUI, EditorUI) {
         }
 
         // the big capybara, right next to the player
-        paint(capy, 75, 172, 0.25f, "901");
+        paint(capy, 75, 172, 0.125f, "901");
         // eyelid, hidden until it blinks
-        gd_object(211, 236, 116, "21,11,32,0.5,121,1,24,-1,57,901.906");
+        gd_object(211, 251, 114, "21,11,128,0.68,129,0.55,121,1,24,-1,57,901.906");
 
         // little friends and floating oranges along the level
         for (int col = 18; col < end; col += 22) {
@@ -216,34 +281,34 @@ class $modify(AutoBuildUI, EditorUI) {
 
         // lock the capybara and sparkles to the player's x
         for (int group : {901, 902, 903}) {
-            placeWith(901, 1, 40 + group % 3, fmt::format(
+            placeWith(901, 1, 48 + group % 3, fmt::format(
                 "51,{},28,0,29,0,10,999,58,1", group));
         }
-        placeWith(1007, 1, 44, "51,906,10,0,35,0");
+        placeWith(1007, 1, 52, "51,906,10,0,35,0");
 
         int const dx[4] = {20, 15, -20, -15};
         int const dy[4] = {30, -20, 15, -25};
         for (int col = 3, i = 0; col < end; col += 6, i++) {
             // the capybara drifts
-            placeWith(901, col, 45, fmt::format(
+            placeWith(901, col, 53, fmt::format(
                 "51,901,28,{},29,{},10,0.5,30,1", dx[i % 4], dy[i % 4]));
             // friends hop up, then back down
-            placeWith(901, col, 46, "51,904,28,0,29,24,10,0.25,30,3");
-            placeWith(901, col + 3, 46, "51,904,28,0,29,-24,10,0.25,30,2");
+            placeWith(901, col, 54, "51,904,28,0,29,24,10,0.25,30,3");
+            placeWith(901, col + 3, 54, "51,904,28,0,29,-24,10,0.25,30,2");
         }
         for (int col = 5, i = 0; col < end; col += 9, i++) {
             // ear wiggle
-            placeWith(901, col, 47, "51,905,28,0,29,8,10,0.12");
-            placeWith(901, col + 1, 47, "51,905,28,0,29,-8,10,0.12");
+            placeWith(901, col, 55, "51,905,28,0,29,8,10,0.12");
+            placeWith(901, col + 1, 55, "51,905,28,0,29,-8,10,0.12");
             // blink
-            placeWith(1007, col + 3, 48, "51,906,10,0,35,1");
-            placeWith(1007, col + 4, 48, "51,906,10,0,35,0");
+            placeWith(1007, col + 3, 56, "51,906,10,0,35,1");
+            placeWith(1007, col + 4, 56, "51,906,10,0,35,0");
         }
         // the two sparkle groups take turns fading
         for (int col = 2, i = 0; col < end; col += 4, i++) {
-            placeWith(1007, col, 49, fmt::format(
+            placeWith(1007, col, 57, fmt::format(
                 "51,902,10,0.35,35,{}", i % 2 ? "1" : "0.15"));
-            placeWith(1007, col, 50, fmt::format(
+            placeWith(1007, col, 58, fmt::format(
                 "51,903,10,0.35,35,{}", i % 2 ? "0.15" : "1"));
         }
     }
@@ -334,7 +399,7 @@ class $modify(AutoBuildUI, EditorUI) {
         // obstacles per section (there are five sections)
         int count = std::max(3, static_cast<int>(
             Mod::get()->getSettingValue<int64_t>("obstacles")
-        ) / 5);
+        ) / 5) * 2; // twice as long
         int x = 12;
         std::vector<int> starts = {1}; // where each part begins
 
