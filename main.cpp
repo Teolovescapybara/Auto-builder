@@ -147,6 +147,37 @@ class $modify(AutoBuildUI, EditorUI) {
             placeWith(901, col, 61, "51,907,28,-60,29,-270,10,0.7");
             placeWith(901, col + 10, 62, "51,907,28,60,29,270,10,0");
         }
+        // leafy bushes with berries
+        for (int col = 9; col < end; col += 13) {
+            for (int i = 0; i < 7; i++) {
+                deco(col * 30 + i * 9 - 27, 10 + (i % 3) * 7 + (i == 3 ? 9 : 0),
+                     i % 3 == 0 ? 25 : i % 3 == 1 ? 23 : 16, 0.55f, -1, i * 31);
+            }
+            for (int i = 0; i < 4; i++) {
+                deco(col * 30 + i * 14 - 20, 14 + (i * 11) % 17, 20, 0.12f, -1, 45);
+            }
+        }
+        // clouds and birds that travel with you
+        constexpr int SKY = 908;
+        auto sky = [&](int px, int py, int w, int h, int channel, int turn) {
+            gd_object(211, px, py, fmt::format(
+                "21,{},128,{:.3f},129,{:.3f},6,{},121,1,24,-5,25,-30,57,{}",
+                channel, w / 30.f, h / 30.f, turn, SKY));
+        };
+        for (int i = 0; i < 4; i++) {
+            int px = 60 + i * 170, py = 285 + (i % 2) * 35;
+            sky(px, py, 80, 16, 32, 0);
+            sky(px - 8, py + 11, 44, 16, 32, 0);
+            sky(px + 18, py + 8, 30, 12, 32, 0);
+        }
+        for (int i = 0; i < 3; i++) {
+            int px = 180 + i * 140, py = 250 + (i * 37) % 50;
+            sky(px - 6, py, 14, 3, 28, 25);
+            sky(px + 6, py, 14, 3, 28, -25);
+        }
+        placeWith(901, 1, 64, "51,908,28,0,29,0,10,999,58,1");
+        placeWith(899, 0, 65, "23,32,7,215,8,240,9,235,10,0,35,0.3");
+
         placeWith(899, 0, 63, "23,31,7,45,8,115,9,100,10,0,35,0.55");
     }
 
@@ -455,15 +486,15 @@ class $modify(AutoBuildUI, EditorUI) {
             return std::uniform_int_distribution<int>(lo, hi)(rng);
         };
 
-        // obstacles per section (there are five sections)
-        int count = std::max(3, static_cast<int>(
-            Mod::get()->getSettingValue<int64_t>("obstacles")
-        ) / 5) * 2; // twice as long
+        // 130 seconds (2:10): blocks per second at 1x and 2x speed
+        int const finish = level == 3 ? 1678 : 1350;
+        int const length = finish / 10; // two rounds of five game modes
+        int stop = 0; // column where the current part ends
         int x = 12;
         std::vector<int> starts = {1}; // where each part begins
 
         auto cube = [&] {
-            for (int i = 0; i < count; i++) {
+            while (x < stop) {
                 switch (roll(0, 3)) {
                     case 0: {
                         int n = level == 0 ? 1
@@ -493,7 +524,7 @@ class $modify(AutoBuildUI, EditorUI) {
 
         // ship and wave: pillars from the floor and the roof in turn
         auto flying = [&](int maxHeight) {
-            for (int i = 0; i < count; i++) {
+            for (int i = 0; x < stop; i++) {
                 int h = roll(2, maxHeight);
                 for (int row = 0; row < h; row++) {
                     place(BLOCK, x, i % 2 == 0 ? row : 9 - row);
@@ -505,7 +536,7 @@ class $modify(AutoBuildUI, EditorUI) {
         // very hard ship and wave: floor and roof together, one small gap
         auto gates = [&](int opening, int shift, int spacing) {
             int bottom = 2; // lowest open row
-            for (int i = 0; i < count + 2; i++) {
+            while (x < stop) {
                 for (int row = 0; row < 10; row++) {
                     if (row < bottom || row >= bottom + opening) {
                         place(BLOCK, x, row);
@@ -523,7 +554,7 @@ class $modify(AutoBuildUI, EditorUI) {
 
         // ball and spider: swap between floor and roof
         auto flipping = [&](int roofRow, int gap) {
-            for (int i = 0; i < count; i++) {
+            for (int i = 0; x < stop || i % 2 != 0; i++) {
                 int len = roll(2, 3);
                 for (int s = 0; s < len; s++) {
                     if (i % 2 == 0) place(SPIKE, x++, 0);
@@ -546,21 +577,32 @@ class $modify(AutoBuildUI, EditorUI) {
             place(202, 6, 1); // 2x speed portal
         }
 
-        cube();
-        portal(SHIP, 0);
-        if (level == 3) gates(4, 2, 9);
-        else flying(3 + level);
-        portal(BALL, 10);
-        flipping(7, level == 3 ? 9 : 18 - level * 4);
-        portal(WAVE, 8);
-        if (level == 3) gates(3, 3, 7);
-        else flying(2 + level);
-        portal(SPIDER, 10);
-        flipping(8, level == 3 ? 5 : 14 - level * 3);
-        portal(CUBE, 9);
+        for (int part = 0; part < 10; part++) {
+            // leave room for the next portal, or a clear run to the finish
+            stop = (part + 1) * length - 16;
+            if (part == 9) stop = finish - 40; // never run past the finish
+            switch (part % 5) {
+                case 0: cube(); break;
+                case 1:
+                    if (level == 3) gates(4, 2, 9);
+                    else flying(3 + level);
+                    break;
+                case 2: flipping(7, level == 3 ? 9 : 18 - level * 4); break;
+                case 3:
+                    if (level == 3) gates(3, 3, 7);
+                    else flying(2 + level);
+                    break;
+                case 4: flipping(8, level == 3 ? 5 : 14 - level * 3); break;
+            }
+            int const next[5] = {SHIP, BALL, WAVE, SPIDER, CUBE};
+            int const wall[5] = {0, 10, 8, 10, 9};
+            if (part < 9) portal(next[part % 5], wall[part % 5]);
+        }
 
+        // the game draws its end wall about 11 blocks past the end trigger
+        x = finish + 11; // grass and scenery stop here
         m_fields->limit = x * 30;
-        placeWith(3600, x, 1, "36,1"); // end trigger
+        placeWith(3600, finish, 1, "36,1"); // end trigger
 
         addEffects(starts, x, level);
         addBuddy(x);
