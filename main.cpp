@@ -59,7 +59,7 @@ class $modify(AutoBuildUI, EditorUI) {
     // add an object with extra properties, written like level data
     // (key,value pairs; row 0 sits on the ground)
     void placeWith(int id, int col, int row, std::string const& props) {
-        gd::string data = fmt::format(
+        std::string data = fmt::format(
             "1,{},2,{},3,{},{};", id, col * 30 + 15, row * 30 + 15, props
         );
         m_editorLayer->createObjectsFromString(data, false, false);
